@@ -1,0 +1,94 @@
+# This R code is for simulating various niche partition models in ecology.
+# Each model assumes the whole niche as a line from 0 to 1, thus the length of whole niche is 1. 
+
+
+# Broken Stick Model
+NumSG <- 2845 # Number of species or social groups.
+a<-runif((NumSG-1),0,1) # Generate random breaking points in the whole niche.
+a<-c(a,c(0,1)) # Add the boundary points of the whole niche.
+cc<-sort(a) # cc is a vector containing the starting point and the end point of each species' niche. 
+b<-numeric(0); for (i in 1:NumSG) b<-c(b, cc[i+1]-cc[i])  # b is a vector containing the niche length for each species.
+
+
+# Dominance-Preemption Model
+NumSG <- 2845 # Number of species or social groups.
+FreeNicheSpace <- 1 # Initially, the whole niche is not occupied. So the available niche takes the maximum value of 1. 
+SG <- numeric(0) # This will be a vector for recording the niche size for each species; or the size of each social group.
+for (i in 1:NumSG) # Species enter the system one by one. A new species partitions the available niche into two at random, and then takes the larger of the two.
+{
+  a<-runif(1,0,1) # a is a random number between 0 and 1, and it is the breaking point of the available niche when scaled to 1.
+  b<-max(a, (1-a)) # b is the larger portion of the available niche just being divided.
+  SG <- c(SG, FreeNicheSpace*b) # Calculate the amount of niche occupied by this new species, and add it to the SG vector.
+  FreeNicheSpace <- FreeNicheSpace-(FreeNicheSpace*b) # Calculate the amount of available niche left in the system.
+}
+
+
+# Dominance-Decay Model
+NumSG <- 2845 # Number of species or social groups.
+SG <- 1 # This will be a vector for recording the niche size for each species; or the size of each social group. Initially, there is one 1 species, and it takes the whole niche.
+for (i in 2:NumSG) # The remaining species enter the system one by one. A new species partitions the niche of the largest species, and then takes a random portion of it.
+{
+  LSG <- which(SG==max(SG)) # Find out which current species has the largest niche, this is the target species.
+  a<-runif(1,0,1) # a is a random number between 0 and 1, and it represents the fraction of the target species' niche that will remain after the invasion of the new species. 
+  SG <- c(SG, SG[LSG]*(1-a)) # This is the amount of niche of the new species, and add it to the SG vector.
+  SG[LSG] <- SG[LSG]*a # This is the remaining of the target species' niche after the invasion of the new species. 
+}
+
+
+# Random Fraction Model
+NumSG <- 2845 # Number of species or social groups.
+SG <- 1 # This will be a vector for recording the niche size for each species; or the size of each social group. Initially, there is 1 species, and it takes the whole niche.
+a<-runif(1,0,1) # a is a random number between 0 and 1, and it is the fraction of 1st species' niche that will remain after the invasion of the second species.
+SG<-c(SG,1*(1-a)) # This is the amount of the new species' niche, and add it to the SG vector.
+SG[1]<-1*a # This is the remaining of the 1st species' niche after the invasion of the new species. 
+for (i in 3:NumSG) # The remaining species enter the system one by one. Every new species selects a target species at random, and takes a random portion of the target species' niche.
+{
+  SG <- sample(x=SG, size=length(SG), replace=F) # Reshuffle elements of the SG vector.
+  pk <- sample(x=seq(1:length(SG)), size=1, replace=F) # The new species picks a target species at random. 
+  a<-runif(1,0,1) # a is a random number between 0 and 1, and it is the fraction of the target species' niche that will remain after the invasion of the new species.
+  SG <- c(SG, SG[pk]*(1-a)) # This is the amount of the new species' niche, and add it to the SG vector.
+  SG[pk] <- SG[pk]*a # This is the remaining of the target species' niche after the invasion of the new species.
+}
+
+
+# Power Fraction Model
+NumSG <- 2845 # Number of species or social groups.
+k<-(1/5) # This is parameter k in the power fraction model.
+SG <- 1 # This will be a vector for recording the niche size for each species; or the size of each social group. Initially, there is 1 species, and it takes the whole niche.
+a<-runif(1,0,1) # a is a random number between 0 and 1, and it is the fraction of the 1st species' niche that will remain after the invasion of the new species.
+SG<-c(SG,1*(1-a)) # This is the amount of the new species' niche, and add it to the SG vector.
+SG[1]<-1*a # This is the remaining of the 1st species' niche after the invasion of the new species.
+for (i in 3:NumSG) # The remaining species then enter the system one by one. A new species selects a target species with a probability proportional to the target species' niche size 
+                   # raised to a power k, and then takes a random portion of the target species' niche.
+{
+  SG <- sample(x=SG, size=length(SG), replace=F) # Reshuffle elements of the SG vector.
+  pk <- sample(x=seq(1:length(SG)), size=1, replace=F, prob=(SG^k)) # The new species picks a target species with a weight proportional to its niche size raised to a power k.
+  a<-runif(1,0,1) # a is a random number between 0 and 1, and it is the fraction of the target species' niche that will remain after the invasion of the new species.
+  SG <- c(SG, SG[pk]*(1-a)) # This is the amount of the new species' niche, and add it to the SG vector.
+  SG[pk] <- SG[pk]*a # This is the remaining of the target species' niche after the invasion of the new species.
+}
+
+
+# This code is for simulating a model multiple times and then recording the averaged results. 
+NumSim<-100 # Number of simulations.
+TSG<-numeric(NumSG) # This is a vector for recording the averaged niche size for the i-th ranked species. 
+for (j in 1:NumSim) # Loops for doing simulations.
+{
+  ##### # This section is for the code of the model to be simulated, simply copy and paste the relevant code here.
+  TSG<-TSG+sort(SG, decreasing=T) # Sort the SG vector in descending order, and then add the result of this simulation to the TSG vector.
+}
+TSG<-TSG/NumSim  # Calculate the averaged niche size for each ranking position. 
+
+
+# This code is for plotting the rank-size distribution by taking log10 on both axes, for one simulation only.
+plot(log10(seq(1:NumSG)), log10(sort(SG, decreasing=T))) # The 1st argument is a vector of ranks, and the 2nd argument is the sorted niche size from the largest to the smallest.
+
+
+# This code is for plotting the rank-size distribution by taking log10 on both axes, for averaged result after many simulations.
+plot(log10(seq(1:NumSG)), log10(sort(SG, decreasing=T))) # The 1st argument is a vector of ranks, and the 2nd argument is the sorted average niche size from the largest to the smallest.
+
+
+# This code is for plotting the rank-size distribution by taking log10 on both axes, for empirical data only.
+plot(log10(seq(1:NumSG)), log10(sort(dat, decreasing=T))) # The 1st argument is a vector of ranks, and the 2nd argument is the sorted niche size from the largest to the smallest. 
+                                                          #dat here is a vector for the empirical data, and each element is the fraction of the total niche occupied by one species,                                   
+                                                          # or simply its relative abundance. 
